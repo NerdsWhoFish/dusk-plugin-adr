@@ -228,7 +228,7 @@ func TestADR0007_MissingFieldsComeBackAsASchema(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s has no property description", name)
 		}
-		if property["type"] != "array" || property["description"] == "" {
+		if !listed(property) || property["description"] == "" {
 			t.Errorf("%s is described as %v, which nothing can render as a question", name, property)
 		}
 	}
@@ -431,19 +431,32 @@ func TestValidateReportsWhatTheRulesForbid(t *testing.T) {
 	}
 }
 
+// Whichever shape the numbers in use arrive in, they count the same.
 func TestNextNumberFollowsTheHighest(t *testing.T) {
-	answer, response := invoke(t, ActionNext, map[string]any{
-		"paths": []any{"0001-one.md", "0004-four.md"},
-	})
-	if !response.GetOk() {
-		t.Fatalf("next_number refused: %s", response.GetMessage())
+	tests := []struct {
+		name   string
+		params map[string]any
+	}{
+		{name: "file names", params: map[string]any{"paths": []any{"0001-one.md", "0004-four.md"}}},
+		{name: "file names one per line", params: map[string]any{"paths": "0001-one.md\n0004-four.md"}},
+		{name: "numbers", params: map[string]any{"numbers": []any{1, 4}}},
+		{name: "numbers one per line", params: map[string]any{"numbers": "1\n4"}},
 	}
 
-	if answer.Numbers.Next != 5 {
-		t.Errorf("the next number is %d, and a gap is never filled", answer.Numbers.Next)
-	}
-	if len(answer.Numbers.Gaps) != 2 {
-		t.Errorf("the gaps are %v, want 2 and 3", answer.Numbers.Gaps)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			answer, response := invoke(t, ActionNext, test.params)
+			if !response.GetOk() {
+				t.Fatalf("next_number refused: %s", response.GetMessage())
+			}
+
+			if answer.Numbers.Next != 5 {
+				t.Errorf("the next number is %d, and a gap is never filled", answer.Numbers.Next)
+			}
+			if len(answer.Numbers.Gaps) != 2 {
+				t.Errorf("the gaps are %v, want 2 and 3", answer.Numbers.Gaps)
+			}
+		})
 	}
 }
 

@@ -87,6 +87,9 @@ So when a judgement is missing, the action returns a question instead of an answ
 
 **A list is asked for as one item per line.** Elicitation carries flat primitives, so the four list fields arrive as strings and are split on newlines. Commas and semicolons are not separators here: a rejected option is a sentence and they appear inside it. A bullet or a number somebody typed at the start of a line is stripped ([ADR-0009](adr/0009-one-question-and-one-item-per-line.md)).
 
+**That is also a shape a parameter may take.** `options`, `good`, `bad` and `rejected` are read the same way whether they arrive as a JSON array or as one item per line, because an agent that learns the shape by answering the question passes it straight back next time.
+One function reads both, and an array keeps the boundaries the caller drew rather than being split again ([ADR-0011](adr/0011-a-list-arrives-as-either-shape.md)).
+
 Every way a question can end is a different answer:
 
 | Outcome | What happens |
@@ -108,8 +111,8 @@ A refusal is an answer rather than an error. The invocation succeeds, `ok` is fa
     "type": "object",
     "required": ["bad", "rejected"],
     "properties": {
-      "bad": {"type": "array", "items": {"type": "string"},
-              "description": "What it costs. A decision with no downsides has not been thought through."}
+      "bad": {"type": ["array", "string"], "items": {"type": "string"},
+              "description": "What it costs. A decision with no downsides has not been thought through. Give an array, or one item per line."}
     }
   }
 }

@@ -19,6 +19,7 @@ That is what stops the same argument happening again in six months.
 | [0008](0008-relations-are-stated-once.md) | A relation is stated once, in the direction its file claims it | Dusk answers neighbours from either end, so a mirrored edge is a second source of truth. Reading keeps the two claims apart so a one sided link is visible |
 | [0009](0009-one-question-and-one-item-per-line.md) | Everything missing is asked in one question, and a list is one item per line | Elicitation carries primitives and four turns, and a record wants eight fields. A newline is the only separator that is not inside an item |
 | [0010](0010-a-record-and-its-index-come-back-together.md) | A record and its index come back from one call | Composition works now and is still the wrong instrument: a step would carry the corpus twice and bury the documents in a nested outcome |
+| [0011](0011-a-list-arrives-as-either-shape.md) | A list arrives as an array or as one item per line, and one function reads both | The plugin taught a shape through its own question and then refused it as a parameter. Being liberal is what caused that, so the schema declares both |
 
 ## Writing one
 

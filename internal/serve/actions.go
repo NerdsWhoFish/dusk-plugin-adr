@@ -167,12 +167,23 @@ func intField(about string) map[string]any {
 	return map[string]any{"type": "integer", "description": about}
 }
 
+// EitherShape is what a list field says about itself. Both shapes are read the
+// same way, so the schema offers both rather than declaring the array and
+// silently taking the string an elicited answer comes back as (ADR-0011).
+const EitherShape = "Give an array, or one item per line."
+
 func listField(about string) map[string]any {
-	return map[string]any{"type": "array", "description": about, "items": map[string]any{"type": "string"}}
+	return map[string]any{
+		"type": []any{"array", "string"}, "description": about + " " + EitherShape,
+		"items": map[string]any{"type": "string"},
+	}
 }
 
 func numberList(about string) map[string]any {
-	return map[string]any{"type": "array", "description": about, "items": map[string]any{"type": "integer"}}
+	return map[string]any{
+		"type": []any{"array", "string"}, "description": about + " " + EitherShape,
+		"items": map[string]any{"type": "integer"},
+	}
 }
 
 func enumField(about string, options ...string) map[string]any {

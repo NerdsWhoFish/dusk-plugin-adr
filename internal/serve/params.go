@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -160,12 +161,7 @@ func corpus(params map[string]any) ([]Document, error) {
 	for _, document := range given {
 		held[document.Path] = document
 	}
-	for _, value := range asList(params["paths"]) {
-		named, ok := value.(string)
-		if !ok || strings.TrimSpace(named) == "" {
-			continue
-		}
-		named = strings.TrimSpace(named)
+	for _, named := range listOf(params["paths"]) {
 		if _, seen := held[named]; !seen {
 			held[named] = Document{Path: named}
 		}
@@ -204,8 +200,8 @@ func indexName(params map[string]any) string {
 // has to hand.
 func numbersFrom(params map[string]any) ([]int, error) {
 	var found []int
-	for _, value := range asList(params["numbers"]) {
-		if number, ok := whole(value); ok {
+	for _, said := range listOf(params["numbers"]) {
+		if number, ok := whole(said); ok {
 			found = append(found, number)
 		}
 	}
@@ -224,9 +220,49 @@ func numbersFrom(params map[string]any) ([]int, error) {
 	return found, nil
 }
 
-func asList(value any) []any {
-	held, _ := value.([]any)
-	return held
+// listOf is the one place a list is read, whichever shape it arrived in. An
+// array keeps the boundaries the caller drew, and a string is one item per
+// line, which is the only shape an elicited answer has (ADR-0011).
+func listOf(value any) []string {
+	switch held := value.(type) {
+	case string:
+		return itemsOf(strings.Split(held, "\n"))
+	case []any:
+		lines := make([]string, 0, len(held))
+		for _, value := range held {
+			lines = append(lines, scalarOf(value))
+		}
+		return itemsOf(lines)
+	}
+	return []string{}
+}
+
+// itemsOf reads every item the same way whichever shape it came in: a blank
+// one is not an item, and a bullet or a number typed in front of it comes off.
+func itemsOf(lines []string) []string {
+	items := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if item := strings.TrimSpace(marker.ReplaceAllString(line, "")); item != "" {
+			items = append(items, item)
+		}
+	}
+	return items
+}
+
+// marker is the bullet or number somebody types in front of a line without
+// being asked to. Leaving it in puts "- " inside the record.
+var marker = regexp.MustCompile(`^\s*(?:[-*\x{2022}]|\d+[.)])\s+`)
+
+// scalarOf reads a list element that is not text, which is a number a caller
+// passed as one. Anything else is not an item.
+func scalarOf(value any) string {
+	switch held := value.(type) {
+	case string:
+		return held
+	case float64, int:
+		return fmt.Sprint(held)
+	}
+	return ""
 }
 
 func whole(value any) (int, bool) {
@@ -248,13 +284,7 @@ func text(params map[string]any, name string) string {
 }
 
 func texts(params map[string]any, name string) []string {
-	out := make([]string, 0)
-	for _, value := range asList(params[name]) {
-		if said, ok := value.(string); ok && strings.TrimSpace(said) != "" {
-			out = append(out, strings.TrimSpace(said))
-		}
-	}
-	return out
+	return listOf(params[name])
 }
 
 func number(params map[string]any, name string) int {

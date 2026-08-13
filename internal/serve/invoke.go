@@ -400,7 +400,8 @@ func indexOf(log *adr.Log, summaries map[int]string) (Document, error) {
 // needCorpus asks for the directory when neither shape of it arrived. Which
 // shape it asks for is what that action actually needs to do its job.
 func needCorpus(params map[string]any, shape string) *Needed {
-	if len(asList(params["paths"])) > 0 || len(asList(params["records"])) > 0 {
+	records, _ := params["records"].([]any)
+	if len(listOf(params["paths"])) > 0 || len(records) > 0 {
 		return nil
 	}
 	return Missing(corpusProperties(), params, shape)

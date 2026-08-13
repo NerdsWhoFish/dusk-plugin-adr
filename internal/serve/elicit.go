@@ -4,7 +4,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"strings"
 
 	"google.golang.org/protobuf/types/known/structpb"
@@ -91,22 +90,27 @@ func answered(action string, params map[string]any, given *duskv1alpha1.Elicited
 // and every other separator appears inside one.
 func supplied(action, name, said string) any {
 	property, _ := propertiesOf(action)[name].(map[string]any)
-	if property["type"] != "array" {
+	if !listed(property) {
 		return strings.TrimSpace(said)
 	}
-
-	items := make([]any, 0, 4)
-	for _, line := range strings.Split(said, "\n") {
-		if item := strings.TrimSpace(marker.ReplaceAllString(line, "")); item != "" {
-			items = append(items, item)
-		}
-	}
-	return items
+	return asAny(listOf(said))
 }
 
-// marker is the bullet or number somebody types in front of a line without
-// being asked to. Leaving it in puts "- " inside the record.
-var marker = regexp.MustCompile(`^\s*(?:[-*\x{2022}]|\d+[.)])\s+`)
+// listed reports whether a property is a list. A list field declares both
+// shapes it takes, so the type is a choice rather than one word (ADR-0011).
+func listed(property map[string]any) bool {
+	switch held := property["type"].(type) {
+	case string:
+		return held == "array"
+	case []any:
+		for _, value := range held {
+			if value == "array" {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 // ask builds the question. Everything missing goes in one form, because the
 // turn budget is four and a record wants eight fields.
@@ -134,11 +138,13 @@ func flatten(property any) any {
 	if !ok {
 		return map[string]any{"type": "string"}
 	}
-	if held["type"] != "array" {
+	if !listed(held) {
 		return held
 	}
 
+	// A form has only the one shape, so the sentence offering both goes.
 	about, _ := held["description"].(string)
+	about = strings.TrimSpace(strings.Replace(about, EitherShape, "", 1))
 	return map[string]any{
 		"type":        "string",
 		"description": strings.TrimSpace(about + " One per line."),
