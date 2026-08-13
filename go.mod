@@ -3,7 +3,7 @@ module github.com/NerdsWhoFish/dusk-plugin-adr
 go 1.26.5
 
 require (
-	github.com/NerdsWhoFish/dusk-plugin-sdk v1.0.1
+	github.com/NerdsWhoFish/dusk-plugin-sdk v1.1.0
 	google.golang.org/grpc v1.83.0
 	google.golang.org/protobuf v1.36.12
 )
