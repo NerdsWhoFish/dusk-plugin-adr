@@ -93,6 +93,12 @@ func (l *Log) checkRecord(record *Record) []Finding {
 		found = append(found, Finding{Rule: rule, Number: record.Number, Path: record.Path, Says: says})
 	}
 
+	// A record known only by its file name is not a malformed one. Reporting it
+	// as missing every section would drown the records that really are.
+	if !record.Loaded() {
+		return nil
+	}
+
 	if record.Title == "" {
 		say(RuleTitleMissing, "no title heading, so the index has nothing to call it")
 	}

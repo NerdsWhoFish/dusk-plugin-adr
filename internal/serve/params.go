@@ -120,10 +120,10 @@ func asDocument(value any) (Document, bool) {
 	return Document{Path: strings.TrimSpace(filePath), Content: content}, true
 }
 
-// logFrom builds a log out of what the caller passed in. Every record has to
-// parse: a file quietly dropped is a number the next one would reuse.
+// logFrom builds a log out of what the caller passed in. A record may arrive as
+// a path with no text, which is what listing a directory gives you.
 func logFrom(params map[string]any) (*adr.Log, error) {
-	given, err := documents(params, "records")
+	given, err := corpus(params)
 	if err != nil {
 		return nil, err
 	}
@@ -148,6 +148,37 @@ func logFrom(params map[string]any) (*adr.Log, error) {
 	return adr.NewLog(directory, records, index), nil
 }
 
+// corpus is every record the caller named, however it named them. A path given
+// twice keeps the copy that carries text.
+func corpus(params map[string]any) ([]Document, error) {
+	given, err := documents(params, "records")
+	if err != nil {
+		return nil, err
+	}
+
+	held := map[string]Document{}
+	for _, document := range given {
+		held[document.Path] = document
+	}
+	for _, value := range asList(params["paths"]) {
+		named, ok := value.(string)
+		if !ok || strings.TrimSpace(named) == "" {
+			continue
+		}
+		named = strings.TrimSpace(named)
+		if _, seen := held[named]; !seen {
+			held[named] = Document{Path: named}
+		}
+	}
+
+	joined := make([]Document, 0, len(held))
+	for _, document := range held {
+		joined = append(joined, document)
+	}
+	sort.Slice(joined, func(a, b int) bool { return joined[a].Path < joined[b].Path })
+	return joined, nil
+}
+
 // directoryOf takes the caller's word for it, and otherwise reads it off the
 // paths, which is what a caller listing a directory already has.
 func directoryOf(params map[string]any, given []Document) string {
@@ -169,8 +200,8 @@ func indexName(params map[string]any) string {
 	return "README.md"
 }
 
-// numbersFrom reads the numbers already in use, from whichever of the three
-// shapes a caller has to hand.
+// numbersFrom reads the numbers already in use, from whichever shape a caller
+// has to hand.
 func numbersFrom(params map[string]any) ([]int, error) {
 	var found []int
 	for _, value := range asList(params["numbers"]) {
@@ -178,15 +209,8 @@ func numbersFrom(params map[string]any) ([]int, error) {
 			found = append(found, number)
 		}
 	}
-	for _, value := range asList(params["paths"]) {
-		if said, ok := value.(string); ok {
-			if number, err := adr.NumberOf(said); err == nil {
-				found = append(found, number)
-			}
-		}
-	}
 
-	given, err := documents(params, "records")
+	given, err := corpus(params)
 	if err != nil {
 		return nil, err
 	}

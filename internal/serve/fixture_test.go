@@ -188,6 +188,27 @@ func testServer() *Server {
 // of the detail a caller receives.
 func invoke(t *testing.T, action string, params map[string]any) (*Answer, *duskv1alpha1.InvokeResponse) {
 	t.Helper()
+	return invokeWith(t, action, params, nil)
+}
+
+// answer resumes an action that asked, the way Dusk does once somebody has
+// replied or once it has found that nobody is there to.
+func answer(t *testing.T, question *duskv1alpha1.Elicit, outcome string, values map[string]any) *duskv1alpha1.Elicited {
+	t.Helper()
+
+	given := &duskv1alpha1.Elicited{Token: question.GetToken(), Outcome: outcome}
+	if values != nil {
+		shaped, err := structpb.NewStruct(values)
+		if err != nil {
+			t.Fatalf("building an answer: %v", err)
+		}
+		given.Values = shaped
+	}
+	return given
+}
+
+func invokeWith(t *testing.T, action string, params map[string]any, given *duskv1alpha1.Elicited) (*Answer, *duskv1alpha1.InvokeResponse) {
+	t.Helper()
 
 	shaped, err := structpb.NewStruct(params)
 	if err != nil {
@@ -195,7 +216,7 @@ func invoke(t *testing.T, action string, params map[string]any) (*Answer, *duskv
 	}
 
 	response, err := testServer().Invoke(t.Context(), &duskv1alpha1.InvokeRequest{
-		Action: action, Params: shaped,
+		Action: action, Params: shaped, Elicited: given,
 	})
 	if err != nil {
 		t.Fatalf("invoking %s: %v", action, err)

@@ -41,8 +41,8 @@ func TestRenderWritesAWholeRecord(t *testing.T) {
 	if !response.GetOk() {
 		t.Fatalf("render refused: %s", response.GetMessage())
 	}
-	if len(answer.Documents) != 1 {
-		t.Fatalf("handed back %d documents, want 1", len(answer.Documents))
+	if len(answer.Documents) != 2 {
+		t.Fatalf("handed back %d documents, want the record and the index", len(answer.Documents))
 	}
 
 	written := answer.Documents[0]
@@ -63,9 +63,139 @@ func TestRenderWritesAWholeRecord(t *testing.T) {
 	}
 }
 
-// TestADR0007_MissingFieldsComeBackAsASchema holds the rule that a record with
-// nothing rejected is refused with a description of what is needed, because an
-// agent asked for prose invents a rejected option nobody considered.
+// TestADR0010_ARecordAndItsIndexComeBackTogether holds the rule that adding a
+// record updates the index in the same change. One call hands back both, so a
+// caller writes them in one commit rather than remembering the second one.
+func TestADR0010_ARecordAndItsIndexComeBackTogether(t *testing.T) {
+	held := newFixture(t)
+	answer, response := invoke(t, ActionRender, with(draft(), held.corpus(t)))
+
+	if !response.GetOk() {
+		t.Fatalf("render refused: %s", response.GetMessage())
+	}
+
+	index := answer.Documents[len(answer.Documents)-1]
+	if index.Path != "adr/README.md" {
+		t.Fatalf("the last document is %q, want the index", index.Path)
+	}
+	if !strings.Contains(index.Content, "| [0003](0003-read-the-directory-rather-than-clone-it.md) |") {
+		t.Errorf("the index does not list the new record:\n%s", index.Content)
+	}
+	if !strings.Contains(index.Content, "| One call instead of one per file |") {
+		t.Error("the summary supplied with the record did not reach its row")
+	}
+	if !strings.Contains(index.Content, "## Writing one") {
+		t.Error("rebuilding the index took the prose with it")
+	}
+
+	// Writing both is one commit, the result validates, and it declares.
+	held.apply(t, answer)
+
+	checked, _ := invoke(t, ActionValidate, held.corpus(t))
+	if len(checked.Findings) != 0 {
+		t.Errorf("what render handed back does not pass its own rules: %v", checked.Findings)
+	}
+
+	declared, _ := invoke(t, ActionEntities, with(held.corpus(t), map[string]any{
+		"namespace": "example", "base_url": "https://example.com/owner/repo/blob/main",
+	}))
+	shape := shapeOf(t, declared.Entities, "adr:example/0003")
+	if shape.Title != "Read the directory rather than clone it" {
+		t.Errorf("the new record declares as %q", shape.Title)
+	}
+	if shape.Description != "One call instead of one per file" {
+		t.Errorf("its description is %q, and the index line is what it should be", shape.Description)
+	}
+}
+
+// An index nobody passed cannot be rebuilt, because rebuilding it from nothing
+// would delete the prose around the table.
+func TestWithoutAnIndexOnlyTheRecordComesBack(t *testing.T) {
+	held := newFixture(t)
+	answer, _ := invoke(t, ActionRender, with(draft(), map[string]any{"records": held.records(t)}))
+
+	if len(answer.Documents) != 1 {
+		t.Fatalf("handed back %d documents, want only the record", len(answer.Documents))
+	}
+	if !strings.Contains(answer.Says, "Pass the index too") {
+		t.Errorf("nothing said the index could have come too: %q", answer.Says)
+	}
+}
+
+// TestADR0002_TheDailyPathIsOneCall holds the workflow this exists for: an
+// agent lists the directory, reads one file, and writes what comes back.
+func TestADR0002_TheDailyPathIsOneCall(t *testing.T) {
+	held := newFixture(t)
+
+	answer, response := invoke(t, ActionRender, with(draft(), map[string]any{
+		"paths": []any{"adr/0001-store-in-sqlite.md", "adr/0002-one-file-per-note.md"},
+		"index": held.index(t),
+	}))
+	if !response.GetOk() {
+		t.Fatalf("render refused: %s", response.GetMessage())
+	}
+
+	if len(answer.Documents) != 2 {
+		t.Fatalf("handed back %d documents, want the record and the index", len(answer.Documents))
+	}
+	if answer.Documents[0].Path != "adr/0003-read-the-directory-rather-than-clone-it.md" {
+		t.Errorf("the record is %q, so the next number was not read off the file names",
+			answer.Documents[0].Path)
+	}
+
+	index := answer.Documents[1].Content
+	for _, wanted := range []string{
+		"| [0001](0001-store-in-sqlite.md) | Store the index in SQLite | Rebuildable, so it can be thrown away |",
+		"| [0003](0003-read-the-directory-rather-than-clone-it.md) |",
+	} {
+		if !strings.Contains(index, wanted) {
+			t.Errorf("the index is missing %q:\n%s", wanted, index)
+		}
+	}
+}
+
+func TestAnUnreadRecordIsRefusedWhereItsTextIsNeeded(t *testing.T) {
+	paths := map[string]any{"paths": []any{"adr/0001-store-in-sqlite.md"}}
+
+	tests := []struct {
+		action string
+		params map[string]any
+	}{
+		{ActionValidate, paths},
+		{ActionEntities, with(paths, map[string]any{"namespace": "example"})},
+	}
+
+	for _, test := range tests {
+		t.Run(test.action, func(t *testing.T) {
+			_, response := invoke(t, test.action, test.params)
+			if response.GetOk() {
+				t.Fatal("a record nobody read was judged anyway")
+			}
+			if !strings.Contains(response.GetMessage(), "0001") {
+				t.Errorf("the refusal does not name it: %q", response.GetMessage())
+			}
+		})
+	}
+}
+
+func TestARowNothingCanNameIsRefusedRatherThanInvented(t *testing.T) {
+	held := newFixture(t)
+
+	_, response := invoke(t, ActionReindex, map[string]any{
+		"paths": []any{"adr/0001-store-in-sqlite.md", "adr/0002-one-file-per-note.md", "adr/0003-a-new-one.md"},
+		"index": held.index(t),
+	})
+
+	if response.GetOk() {
+		t.Fatal("a row was invented for a record nothing named")
+	}
+	if !strings.Contains(response.GetMessage(), "0003") {
+		t.Errorf("the refusal does not name it: %q", response.GetMessage())
+	}
+}
+
+// TestADR0007_MissingFieldsComeBackAsASchema holds the rule that what is
+// missing is described rather than named, for the surface with nobody on it.
 func TestADR0007_MissingFieldsComeBackAsASchema(t *testing.T) {
 	held := newFixture(t)
 
@@ -73,7 +203,9 @@ func TestADR0007_MissingFieldsComeBackAsASchema(t *testing.T) {
 	delete(incomplete, "rejected")
 	delete(incomplete, "bad")
 
-	answer, response := invoke(t, ActionRender, incomplete)
+	_, asked := invoke(t, ActionRender, incomplete)
+	answer, response := invokeWith(t, ActionRender, incomplete,
+		answer(t, asked.GetElicit(), Unsupported, nil))
 
 	if response.GetOk() {
 		t.Fatal("a record with no rejected options and no downsides was written")
@@ -100,8 +232,8 @@ func TestADR0007_MissingFieldsComeBackAsASchema(t *testing.T) {
 			t.Errorf("%s is described as %v, which nothing can render as a question", name, property)
 		}
 	}
-	if !strings.Contains(response.GetMessage(), "not something to invent") {
-		t.Errorf("the refusal does not warn against inventing one: %q", response.GetMessage())
+	if !strings.Contains(response.GetMessage(), "nobody was attached") {
+		t.Errorf("the refusal does not say why it could not ask: %q", response.GetMessage())
 	}
 }
 
@@ -123,8 +255,8 @@ func TestSupersedeHandsBackBothDocuments(t *testing.T) {
 	if !response.GetOk() {
 		t.Fatalf("supersede refused: %s", response.GetMessage())
 	}
-	if len(answer.Documents) != 2 {
-		t.Fatalf("handed back %d documents, want the new record and the old one", len(answer.Documents))
+	if len(answer.Documents) != 3 {
+		t.Fatalf("handed back %d documents, want both records and the index", len(answer.Documents))
 	}
 
 	successor, replaced := answer.Documents[0], answer.Documents[1]

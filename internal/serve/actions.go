@@ -44,8 +44,7 @@ func actions() []*duskv1alpha1.ActionDescriptor {
 				"Numbers are never reused, so it follows the highest rather than filling a gap.",
 			Class: duskv1alpha1.ActionClass_ACTION_CLASS_READ_ONLY,
 			ParamsSchema: object(merge(corpusProperties(), map[string]any{
-				"numbers": numberList("The numbers already in use."),
-				"paths":   listField("The file names already in the directory, such as 0032-tarball-reads.md."),
+				"numbers": numberList("The numbers already in use, if that is all you have."),
 			})),
 		},
 		{
@@ -108,7 +107,10 @@ func actions() []*duskv1alpha1.ActionDescriptor {
 // same shape everywhere, because an agent that learns it once is done.
 func corpusProperties() map[string]any {
 	return map[string]any{
-		"records":   documentList("Every record in the directory, each with its path and its text."),
+		"records": documentList("Every record in the directory, each with its path and its text. " +
+			"Only needed by what has to read a decision rather than count one."),
+		"paths": listField("The file names in the directory, such as adr/0032-tarball-reads.md. " +
+			"Enough on their own to take the next number and to keep an index row."),
 		"index":     documentField("The index file, so its prose and its written summaries survive."),
 		"directory": stringField("Where the records live. Read off the paths when not given."),
 	}

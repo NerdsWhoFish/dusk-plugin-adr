@@ -7,6 +7,7 @@ package adr
 import (
 	"fmt"
 	"sort"
+	"strings"
 )
 
 // State is where a record stands. Closed, because the reason a dead decision is
@@ -67,6 +68,11 @@ type Record struct {
 
 // FileName is what this record is called on disk.
 func (r *Record) FileName() string { return fmt.Sprintf("%04d-%s.md", r.Number, r.Slug) }
+
+// Loaded reports whether the record's text was read. A caller that only listed
+// a directory knows a record's number and file name and nothing else, which is
+// enough to allocate the next number and to keep an index row.
+func (r *Record) Loaded() bool { return strings.TrimSpace(r.Body) != "" }
 
 // Section returns the body of the first section whose heading matches title, at
 // any depth. Dusk's earliest records nest consequences one level deeper.
@@ -133,6 +139,30 @@ func (l *Log) SupersededBy(record *Record) []int {
 		}
 	}
 	return replaced
+}
+
+// Untitled are records nothing can name: their text was not read and the index
+// has no row for them. An index row invented from a file name lands in a file,
+// so this is reported rather than guessed at.
+func (l *Log) Untitled() []*Record {
+	var found []*Record
+	for _, record := range l.Records {
+		if record.Title == "" && l.Index.Row(record.Number) == nil {
+			found = append(found, record)
+		}
+	}
+	return found
+}
+
+// Unloaded are records whose text nobody passed in.
+func (l *Log) Unloaded() []*Record {
+	var found []*Record
+	for _, record := range l.Records {
+		if !record.Loaded() {
+			found = append(found, record)
+		}
+	}
+	return found
 }
 
 // Gaps are numbers below the highest that no file claims.
