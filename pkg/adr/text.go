@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 var separators = regexp.MustCompile(`[^a-zA-Z0-9]+`)
@@ -35,6 +37,16 @@ func firstSentence(text string) string {
 		}
 	}
 	return trimmed
+}
+
+// opened capitalises a phrase that is about to start a sentence, leaving a
+// markdown link or a code span alone.
+func opened(text string) string {
+	first, size := utf8.DecodeRuneInString(text)
+	if size == 0 || !unicode.IsLetter(first) {
+		return text
+	}
+	return string(unicode.ToUpper(first)) + text[size:]
 }
 
 func plural(count int, thing string) string {

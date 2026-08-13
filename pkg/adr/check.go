@@ -219,14 +219,45 @@ func (l *Log) checkRow(record *Record) []Finding {
 	return found
 }
 
-// sameTitle compares loosely. An index that shortens a title is a summary doing
-// its job, so only a row that shares no opening with the file is stale.
+// sameTitle compares by shared words. The decision column restates a title in
+// fewer words on purpose, and anything stricter calls a real index stale.
 func sameTitle(row, title string) bool {
-	row, title = strings.ToLower(strings.TrimSpace(row)), strings.ToLower(strings.TrimSpace(title))
-	if row == "" {
-		return false
+	held, want := significant(row), significant(title)
+	if len(held) == 0 || len(want) == 0 {
+		return len(held) == len(want)
 	}
-	return strings.HasPrefix(title, row) || strings.HasPrefix(row, title)
+
+	shared := 0
+	for word := range held {
+		if want[word] {
+			shared++
+		}
+	}
+
+	smaller := min(len(held), len(want))
+	return shared*2 >= smaller
+}
+
+// noise is the words that carry no subject, so a paraphrase is judged on what
+// it is about rather than on how it reads.
+var noise = map[string]bool{
+	"a": true, "an": true, "and": true, "are": true, "as": true, "at": true,
+	"be": true, "but": true, "by": true, "for": true, "from": true, "in": true,
+	"is": true, "it": true, "its": true, "not": true, "of": true, "on": true,
+	"or": true, "rather": true, "that": true, "the": true, "than": true,
+	"their": true, "them": true, "they": true, "this": true, "to": true,
+	"was": true, "what": true, "when": true, "which": true, "with": true,
+}
+
+func significant(text string) map[string]bool {
+	words := map[string]bool{}
+	for _, word := range strings.Fields(strings.ToLower(text)) {
+		word = strings.Trim(word, "`*_,.:;()[]\"'")
+		if word != "" && !noise[word] {
+			words[word] = true
+		}
+	}
+	return words
 }
 
 func filled(record *Record, heading string) bool {

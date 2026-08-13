@@ -20,11 +20,11 @@ nocgo:
 test:
 	go test -race ./...
 
-# Against real GitHub, read only. It reads a public repository's decision
-# records and reports what the conformance check finds, which is the one thing
-# no fixture can prove: that a corpus in the wild parses.
+# Against a real decision directory, read only. It reports what the rules say
+# about somebody's actual records, which is the one thing no fixture can prove:
+# that a corpus in the wild parses.
 live:
-	ADR_LIVE_REPOSITORY=$(ADR_LIVE_REPOSITORY) go test -run TestLive -v ./pkg/github
+	ADR_LIVE_DIRECTORY=$(ADR_LIVE_DIRECTORY) go test -run TestLive -v ./pkg/adr
 
 clean:
 	rm -rf bin

@@ -135,8 +135,8 @@ func joinLinks(references []Reference) string {
 // all of it.
 func SupersededStatus(by Reference, scope, note string) string {
 	said := fmt.Sprintf("Superseded by %s.", by.link())
-	if strings.TrimSpace(scope) != "" {
-		said = fmt.Sprintf("Accepted. %s is superseded by %s.", strings.TrimSpace(scope), by.link())
+	if trimmed := strings.TrimSpace(scope); trimmed != "" {
+		said = fmt.Sprintf("Accepted. %s is superseded by %s.", opened(trimmed), by.link())
 	}
 	if strings.TrimSpace(note) != "" {
 		said += "\n\n" + strings.TrimSpace(note)

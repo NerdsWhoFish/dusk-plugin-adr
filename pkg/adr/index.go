@@ -42,6 +42,9 @@ type Index struct {
 
 // Row returns the row for a number, or nil.
 func (i *Index) Row(number int) *Row {
+	if i == nil {
+		return nil
+	}
 	for at := range i.Rows {
 		if i.Rows[at].Number == number {
 			return &i.Rows[at]
@@ -171,12 +174,17 @@ func (l *Log) Rows(summaries map[int]string) []Row {
 	rows := make([]Row, 0, len(l.Records))
 
 	for _, record := range l.Records {
-		row := Row{
-			Number:  record.Number,
-			Link:    record.FileName(),
-			Title:   record.Title,
-			Summary: record.Summary,
+		row := Row{Number: record.Number, Link: record.FileName(), Title: record.Title}
+
+		// The decision column is editorial: a shortened restatement somebody
+		// wrote, which the file's own title does not reproduce.
+		if held := l.Index.Row(record.Number); held != nil {
+			if held.Title != "" {
+				row.Title = held.Title
+			}
+			row.Summary = held.Summary
 		}
+
 		if written, ok := summaries[record.Number]; ok && strings.TrimSpace(written) != "" {
 			row.Summary = strings.TrimSpace(written)
 		}
