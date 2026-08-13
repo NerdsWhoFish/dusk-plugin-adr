@@ -181,10 +181,10 @@ func describeRecord(record *Record) string {
 func describeLog(log *Log, findings []Finding) string {
 	said := "The decision record for this repository."
 	if len(log.Records) > 0 {
-		said += " " + plural(len(log.Records), "record") + ", the highest numbered " + pad(log.Highest()) + "."
+		said += " " + Plural(len(log.Records), "record") + ", the highest numbered " + pad(log.Highest()) + "."
 	}
 	if len(findings) > 0 {
-		said += " " + plural(len(findings), "thing") + " the rules say is wrong."
+		said += " The rules report " + Plural(len(findings), "thing") + " wrong."
 	}
 	return said
 }

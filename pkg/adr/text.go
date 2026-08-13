@@ -49,9 +49,37 @@ func opened(text string) string {
 	return string(unicode.ToUpper(first)) + text[size:]
 }
 
-func plural(count int, thing string) string {
+// Plural counts a thing in a sentence, which is what a message reporting how
+// many records or entities there are is made of.
+func Plural(count int, thing string) string {
 	if count == 1 {
 		return fmt.Sprintf("%d %s", count, thing)
 	}
-	return fmt.Sprintf("%d %ss", count, thing)
+	return fmt.Sprintf("%d %s", count, plural(thing))
+}
+
+// plural is the regular English rule and no more: a consonant before a final y
+// becomes ies, and an ending that cannot carry a bare s takes es.
+func plural(thing string) string {
+	lower := strings.ToLower(thing)
+	switch {
+	case len(lower) > 1 && strings.HasSuffix(lower, "y") && !vowel(lower[len(lower)-2]):
+		return thing[:len(thing)-1] + "ies"
+	case sibilant(lower):
+		return thing + "es"
+	}
+	return thing + "s"
+}
+
+func vowel(letter byte) bool { return strings.IndexByte("aeiou", letter) >= 0 }
+
+// sibilant is an ending a bare s cannot be said after, which is why it takes
+// es instead: a box becomes boxes rather than boxs.
+func sibilant(thing string) bool {
+	for _, ending := range []string{"s", "x", "z", "ch", "sh"} {
+		if strings.HasSuffix(thing, ending) {
+			return true
+		}
+	}
+	return false
 }

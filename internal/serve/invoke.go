@@ -131,7 +131,7 @@ func validate(params map[string]any) (*Answer, error) {
 	}
 
 	findings := log.Check()
-	about := plural(len(log.Records), "record")
+	about := adr.Plural(len(log.Records), "record")
 
 	if only := number(params, "number"); only > 0 {
 		record := log.Find(only)
@@ -144,7 +144,7 @@ func validate(params map[string]any) (*Answer, error) {
 
 	says := fmt.Sprintf("%s, breaking none of the rules", about)
 	if len(findings) > 0 {
-		says = fmt.Sprintf("%s, breaking %s", about, plural(len(findings), "rule"))
+		says = fmt.Sprintf("%s, breaking %s", about, adr.Plural(len(findings), "rule"))
 	}
 	return &Answer{Says: says, Findings: findings}, nil
 }
@@ -209,7 +209,7 @@ func nextNumber(params map[string]any) (*Answer, error) {
 	says := fmt.Sprintf("the next record is %04d", report.Next)
 	if len(report.Gaps) > 0 {
 		says += fmt.Sprintf(", and %s below it is unclaimed, which numbers never are",
-			plural(len(report.Gaps), "number"))
+			adr.Plural(len(report.Gaps), "number"))
 	}
 	return &Answer{Says: says, Numbers: report}, nil
 }
@@ -355,7 +355,7 @@ func entities(params map[string]any) (*Answer, error) {
 	shapes := log.Shapes(text(params, "namespace"), text(params, "base_url"))
 	return &Answer{
 		Says: fmt.Sprintf("%s to declare, the log and one per record. Relations are stated on the "+
-			"entity that claims them", plural(len(shapes), "entity")),
+			"entity that claims them", adr.Plural(len(shapes), "entity")),
 		Entities: shapes,
 	}, nil
 }
@@ -456,7 +456,7 @@ func (s *Server) askFor(action, says, subject string, want *Needed, state *resum
 
 	if turn >= MaxAsks {
 		return refuse(says, want, wanted+" still empty after being asked "+
-			plural(MaxAsks, "time")+", so nothing was written"), nil
+			adr.Plural(MaxAsks, "time")+", so nothing was written"), nil
 	}
 
 	question := ask(action, subject+"\n\n"+guidance, want, turn+1)
@@ -604,11 +604,4 @@ func isAre(count int) string {
 		return "is"
 	}
 	return "are"
-}
-
-func plural(count int, thing string) string {
-	if count == 1 {
-		return fmt.Sprintf("%d %s", count, thing)
-	}
-	return fmt.Sprintf("%d %ss", count, thing)
 }

@@ -1,6 +1,7 @@
 package serve
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/NerdsWhoFish/dusk-plugin-sdk/conformance"
@@ -93,6 +94,9 @@ func TestADR0003_RecordsCarryWhatANoteCannot(t *testing.T) {
 	}))
 	if !response.GetOk() {
 		t.Fatalf("entities refused: %s", response.GetMessage())
+	}
+	if !strings.Contains(response.GetMessage(), "4 entities to declare") {
+		t.Errorf("it says %q, and there are four of them", response.GetMessage())
 	}
 
 	successor := shapeOf(t, answer.Entities, "adr:example/0003")
