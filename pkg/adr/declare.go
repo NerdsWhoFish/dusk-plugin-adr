@@ -133,11 +133,19 @@ func (l *Log) recordShape(record *Record, namespace, baseURL string, findings []
 	}
 }
 
-// edgesOf states each relation once, in the direction the file states it. A
-// record superseded by another emits nothing: the successor says it instead.
+// edgesOf states each relation once, outbound, whichever end claimed it. Only
+// outbound relations are declarable, so a record that says it was superseded
+// puts the edge on its successor rather than on itself.
 func (l *Log) edgesOf(record *Record, namespace string) []Edge {
+	replaced := l.held(record.Supersedes)
+	for _, other := range l.Records {
+		if holds(other.SupersededBy, record.Number) {
+			replaced = mergeNumbers(replaced, other.Number)
+		}
+	}
+
 	var edges []Edge
-	for _, number := range l.held(record.Supersedes) {
+	for _, number := range replaced {
 		edges = append(edges, Edge{Type: RelationSupersedes, To: RecordRef(namespace, number)})
 	}
 	for _, number := range l.held(record.Amends) {

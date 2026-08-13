@@ -146,6 +146,26 @@ func TestADR0008_RelationsAreStatedOnce(t *testing.T) {
 	}
 }
 
+// A supersede only the replaced record states still has to reach the graph, on
+// the successor, because only outbound relations are declarable. The corpus
+// this was built against has exactly one of these.
+func TestASupersedeOnlyOneSideStatesStillBecomesAnEdge(t *testing.T) {
+	held := newFixture(t)
+	held.write(t, "adr/0003-a-successor.md", record(3, "A successor", "Accepted"))
+	held.write(t, "adr/0001-store-in-sqlite.md",
+		record(1, "Store the index in SQLite", "Accepted, and superseded by [ADR-0003](0003-a-successor.md)."))
+
+	answer, _ := invoke(t, ActionEntities, with(held.corpus(t), map[string]any{"namespace": "example"}))
+
+	successor := shapeOf(t, answer.Entities, "adr:example/0003")
+	if len(successor.Relations) != 1 || successor.Relations[0].To != "adr:example/0001" {
+		t.Errorf("the successor states %v, and it is the only end that can state it", successor.Relations)
+	}
+	if len(shapeOf(t, answer.Entities, "adr:example/0001").Relations) != 0 {
+		t.Error("the replaced record states an edge it cannot declare")
+	}
+}
+
 func shapeOf(t *testing.T, shapes []adr.Shape, ref string) adr.Shape {
 	t.Helper()
 

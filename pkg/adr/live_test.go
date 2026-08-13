@@ -58,6 +58,18 @@ func TestLive(t *testing.T) {
 	t.Logf("%d records, highest %s, next %s", len(log.Records), pad(log.Highest()), pad(log.Next()))
 	t.Log(report(log))
 
+	shapes := log.Shapes("example", "https://example.com/owner/repo/blob/main")
+	edges := 0
+	for _, shape := range shapes {
+		for range shape.Relations {
+			edges++
+		}
+		if shape.Ref == "" || shape.Attributes["url"] == "" {
+			t.Errorf("%s would be declared with no ref or no link", shape.Name)
+		}
+	}
+	t.Logf("%d entities to declare, %d relations between them", len(shapes), edges)
+
 	// Regenerating an index that is already right has to be a no-op, byte for
 	// byte. Anything else quietly rewrites prose somebody spent time on.
 	if index == nil || !index.Found {
