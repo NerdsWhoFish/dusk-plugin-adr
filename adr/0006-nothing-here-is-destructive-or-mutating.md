@@ -4,7 +4,7 @@ Date: 2026-08-13
 
 ## Status
 
-Accepted
+Accepted. Amended, see [Amendments](#amendments).
 
 ## Context and Problem Statement
 
@@ -61,7 +61,7 @@ That is a prompt rather than a guarantee, and [ADR-0002](0002-the-caller-owns-ev
 
 ### Bad
 
-- **The index rule is now a convention again.** The mechanism that would have enforced it is gone, and a caller that writes the record and skips the index produces exactly the state this plugin was built to prevent.
+- **The index rule is now a convention again.** The mechanism that would have enforced it is gone, and a caller that writes the record and skips the index produces exactly the state this plugin was built to prevent. [ADR-0010](0010-a-record-and-its-index-come-back-together.md) later recovered most of this without a chain.
 - An agent reading `Describe` sees no chain and no clue that the index call is expected, so the prompting lives in the message text rather than in the contract.
 - `ACTION_CLASS_READ_ONLY` on an action whose whole purpose is to produce a file somebody will commit is technically exact and reads as understated. Somebody will assume it is a lookup.
 - Every action being read only means the class carries no information here, so the safety mechanism that class exists for is doing nothing for this plugin.
@@ -70,3 +70,19 @@ That is a prompt rather than a guarantee, and [ADR-0002](0002-the-caller-owns-ev
 
 - **Option 1** was rejected because it lies about what happens. Mutating means something recoverable changed, and nothing changed at all. Overstating a class trains people to ignore the class, which is worse than any friction it buys.
 - **Option 2** was rejected on the host's own mechanics rather than on preference. A returned step naming a plugin scoped action cannot be resolved, so the chain would be refused at run time with a message about a missing plugin id, and a declared chain that never runs is worse than none.
+
+## Amendments
+
+### 2026-08-13: the obstacle to composition is gone, and the decision stands
+
+Option 2 above was rejected on a mechanical fact, and that fact is no longer true.
+
+Dusk used to give a composition step the parent invocation's ref whenever the step named none, so a step naming an action that applies to no kind was looked up against an entity and refused for want of a plugin id.
+It now inherits the parent's ref only when the declaring plugin says the action applies to a kind, so a chain onto an action like these resolves against the plugin that declared it.
+
+**The decision is unchanged and the reasoning for it is not.**
+A chain here would carry the whole corpus a second time in its step parameters and return its documents nested inside a step outcome, to reach a pure function in the same plugin.
+[ADR-0010](0010-a-record-and-its-index-come-back-together.md) records that argument and the alternative it chose instead, which is returning the rebuilt index from the same call.
+
+What this ADR now rests on is that composition is the wrong instrument for these actions, rather than an unavailable one.
+The paragraph above is left as written, because it was true when it was written and the correction is what this section is for.

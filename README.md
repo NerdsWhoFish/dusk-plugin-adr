@@ -3,12 +3,30 @@
 Keeps [MADR](https://adr.github.io/madr/) decision records honest, for [Dusk](https://github.com/NerdsWhoFish/dusk) and for the agent writing them.
 
 It knows the rules a decision log is kept by: numbers that are never reused, amend in place and supersede a rewrite, retired rather than deleted, every record listing its rejected options and its bad consequences, and an index that moves with the record.
-It renders records that follow them, reports the ones that do not, and hands back the entities to declare so a decision log is reviewable in Dusk.
+It renders records that follow them, refuses the ones that do not, and hands back the entities to declare so a decision log is reviewable in Dusk.
+
+## The whole workflow
+
+You are in a repository, mid task, and something has just been decided.
+
+```text
+agent: lists adr/          ->  ["adr/0001-....md", "adr/0002-....md"]
+agent: reads adr/README.md ->  the index
+agent: invoke render       ->  { paths, index, title, summary, context, options, decision, good, bad, rejected }
+plugin: asks the human for whatever is missing
+agent: writes both documents it was handed, and commits
+```
+
+One call. The record and the rebuilt index come back together, so they land in one commit and the index rule is kept by the tool rather than by somebody remembering it ([ADR-0010](adr/0010-a-record-and-its-index-come-back-together.md)).
+
+**Reading every record is not required.** `render` needs the file names to take the next number and the index to rebuild it, and nothing else. Passing a directory listing costs two reads rather than forty six.
+
+Later, `entities` turns that directory into things to `declare`, and the decisions are reviewable in Dusk while the argument stays in the repository.
 
 ## It never touches a file
 
 **Every action is a function over text.**
-The caller passes the records it has and gets documents back to write.
+The caller passes what it has and gets documents back to write.
 This plugin opens nothing, holds no credential and reaches no network.
 
 That is not caution, it is the only shape that works.
@@ -21,70 +39,83 @@ So the file access belongs to the agent and the rules belong here ([ADR-0002](ad
 Every action is `ACTION_CLASS_READ_ONLY`.
 No action sets `proof_from`, none asks for confirmation, and none can damage anything.
 
-Both halves of that are properties of the domain rather than care taken, and a reader should see them stated:
+Both halves of that are properties of the domain rather than care taken:
 
-- **Nothing is destructive**, because these rules never delete a record. Superseding keeps the file with its status rewritten, and retiring keeps it with a dated entry saying what happened, precisely because the rejected alternatives are what stop the argument being had again. There was never a destructive action available to declare.
-- **Nothing is mutating**, because nothing reaches a system. An invocation reads its arguments and returns a value, and running it twice is the same as running it once.
+- **Nothing is destructive**, because these rules never delete a record. Superseding keeps the file with its status rewritten, and retiring keeps it with a dated entry saying what happened, precisely because the rejected alternatives are what stop the argument being had again.
+- **Nothing is mutating**, because nothing reaches a system. An invocation reads its arguments and returns a value.
 
 The practical effect is that there is no proof token to fetch and no approval in front of a call that computes the next free number, which is what makes this usable against a repository the catalog has never heard of ([ADR-0006](adr/0006-nothing-here-is-destructive-or-mutating.md)).
 
 ## What it does
 
-| Action | About |
-| --- | --- |
-| `validate` | Reports which records break the rules, and where |
-| `render` | Renders a new record as MADR text, and refuses without rejected options and bad consequences |
-| `next_number` | The number a new record takes, plus any gaps below it |
-| `regenerate_index` | Rebuilds the index table from the records and hands back the whole file |
-| `supersede` | Hands back two documents: the new record, and the old one marked superseded and kept |
-| `amend` | Hands back the record with a dated amendment and its status marked |
-| `retire` | Hands back the record marked retired, still carrying everything it rejected |
-| `entities` | The entities and relations to declare, so the log is reviewable in Dusk |
+| Action | About | Needs |
+| --- | --- | --- |
+| `render` | A new record as MADR text, plus the rebuilt index | `paths` and `index` |
+| `supersede` | Three documents: the new record, the old one marked superseded and kept, and the index | the record's text, `paths`, `index` |
+| `amend` | The record with a dated amendment and its status marked | the record's text |
+| `retire` | The record marked retired, still carrying everything it rejected | the record's text |
+| `regenerate_index` | The index table rebuilt from the records | `paths` and `index` |
+| `validate` | Which records break the rules, and where | every record's text |
+| `next_number` | The number a new record takes, plus any gaps below it | `paths` or `numbers` |
+| `entities` | The entities and relations to declare | every record's text |
 
-## How a caller passes records
+## How a caller hands over a directory
 
-Files go in and come out as a path and its contents, because a record's number and slug live in its file name and the index links to file names.
+A record is a path and its contents, because its number and slug live in its file name and the index links to file names.
 
 ```json
 {
-  "records": [
-    {"path": "adr/0001-git-as-source-of-truth.md", "content": "# 1. ..."},
-    {"path": "adr/0002-plugin-protocol.md", "content": "# 2. ..."}
-  ],
+  "paths": ["adr/0001-git-as-source-of-truth.md", "adr/0002-plugin-protocol.md"],
   "index": {"path": "adr/README.md", "content": "# Architecture Decision Records\n..."}
 }
 ```
 
-The index is optional and worth passing: it is where the hand written one line summaries live, and they cannot be recovered from anything else.
+`paths` is a directory listing and is enough to take a number and to keep an index row.
+`records`, a list of `{path, content}`, is the same thing with the text, and is only needed by what has to read a decision rather than count one.
+Anything that needs the text and is given only a name says so and names the record.
 
 One call carries at most a thousand files and four megabytes, which is two orders of magnitude above the forty six record corpus this was built against.
 
-## Missing input comes back as a schema
+## It asks rather than letting an agent invent
 
 The failure mode of an agent authored record is not a missing section, it is a filled in one.
 An agent told a record needs its rejected options writes the section and puts something plausible under it, and a rejected alternative nobody considered is worse than no record at all.
 
-So a refusal describes what is needed rather than naming a hole:
+So when a judgement is missing, the action returns a question instead of an answer, and Dusk puts it to whoever invoked it ([ADR-0046](https://github.com/NerdsWhoFish/dusk/blob/main/adr/0046-plugins-can-ask.md)).
+
+**Everything missing goes in one question.** The turn budget is four and a record wants eight fields, so asking one at a time cannot fit and would frame a list as "give me one, is there another", which reliably produces one.
+
+**A list is asked for as one item per line.** Elicitation carries flat primitives, so the four list fields arrive as strings and are split on newlines. Commas and semicolons are not separators here: a rejected option is a sentence and they appear inside it. A bullet or a number somebody typed at the start of a line is stripped ([ADR-0009](adr/0009-one-question-and-one-item-per-line.md)).
+
+Every way a question can end is a different answer:
+
+| Outcome | What happens |
+| --- | --- |
+| `accept` | The values are folded in. Anything still blank is asked about once more, and then given up on |
+| `decline` | A considered no. Nothing is written, and it is not asked again |
+| `cancel` | Walking away. Nothing is written |
+| `unsupported` | Nobody was attached, which is a scheduled run or a chained step. The schema comes back as a refusal, so the fields have to arrive in the call itself |
+
+That last row is why asking is an addition rather than a requirement: with nobody to ask, the action behaves exactly as it did before it could.
+
+A refusal is an answer rather than an error. The invocation succeeds, `ok` is false, and the detail carries `missing` and `needs`:
 
 ```json
 {
-  "says": "this record cannot be written yet: bad and rejected are needed, and not something to invent",
+  "says": "this record cannot be written yet: nobody was attached to answer, so bad and rejected are needed in the call itself",
   "missing": ["bad", "rejected"],
   "needs": {
     "type": "object",
     "required": ["bad", "rejected"],
     "properties": {
       "bad": {"type": "array", "items": {"type": "string"},
-              "description": "What it costs. A decision with no downsides has not been thought through."},
-      "rejected": {"type": "array", "items": {"type": "string"},
-                   "description": "Why each option that lost, lost. Write what was actually argued, and ask rather than inventing a reason nobody gave."}
+              "description": "What it costs. A decision with no downsides has not been thought through."}
     }
   }
 }
 ```
 
-The invocation succeeds and `ok` is false: the caller is being asked for a field, not told something broke.
-The shape is deliberately what an elicitation request carries, so putting the question in front of a person later is wiring rather than redesign ([ADR-0007](adr/0007-missing-input-comes-back-as-a-schema.md)).
+A preview never asks. It reports what it would want instead, so a dry run of an asking action shows the question without putting it.
 
 ## Reviewing a decision log in Dusk
 
@@ -107,10 +138,13 @@ The full argument stays in the repository, and the catalog holds what makes a lo
 }
 ```
 
+`ref`, `title`, `description` and `attributes` go straight into Dusk's `declare` tool.
+Add the `proof` token from the read that found it, and `repository` when creating.
+
 Three things about that shape are not obvious:
 
 - **`url` is not an ordinary attribute.** Dusk renders an attribute named exactly `url` as the link at the top of the entity's page, so reviewing a log means skimming the graph and clicking through for the argument. Pass `base_url` and every entity gets one.
-- **Attribute values are strings**, because Dusk's `declare` tool takes `map[string]string`. That is why the number is `"0032"` and a list is `"0029, 0031"`.
+- **Attribute values are strings**, because `declare` takes `map[string]string`. That is why the number is `"0032"` and a list is `"0029, 0031"`.
 - **A relation is stated once**, in the direction the file claims it. Dusk answers neighbours from either end of an edge, so a mirrored `superseded_by` would be a second copy of one fact ([ADR-0008](adr/0008-relations-are-stated-once.md)).
 
 `declare` does not carry relations today, so the graph half needs an entity file until it does.
@@ -135,9 +169,10 @@ Having no configuration is why one instance serves every repository: the namespa
 - a supersede or amend pointing at a record that does not exist, or one only one side of the pair states
 - a number below the highest that no file claims
 
-Two things it deliberately does not do.
+Three things it deliberately does not do.
 It does not judge whether a rejected option is *true*, which is the failure that matters and which nothing can catch from a file.
-And it treats the index's decision column as editorial rather than as a copy of the title, because in a real corpus sixteen rows of forty six are a deliberate shortening ([ADR-0005](adr/0005-only-the-index-table-is-replaced.md)).
+It treats the index's decision column as editorial rather than as a copy of the title, because in a real corpus sixteen rows of forty six are a deliberate shortening ([ADR-0005](adr/0005-only-the-index-table-is-replaced.md)).
+And it says nothing about a record passed as a file name with no text, because a record nobody read is not a malformed one.
 
 ## Building
 

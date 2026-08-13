@@ -4,7 +4,7 @@ Date: 2026-08-13
 
 ## Status
 
-Accepted
+Accepted. Amended, see [Amendments](#amendments).
 
 ## Context and Problem Statement
 
@@ -65,3 +65,16 @@ Whoever wires the two together has to either flatten an array into a single fiel
 
 - **Option 1** was rejected because a sentence is exactly the input an agent confabulates from. It names the hole without describing what belongs in it, and the path of least resistance from there is to write something that fits.
 - **Option 2** was rejected because a record with an empty section is a record that gets committed. The check would report it later, to whoever runs the check, which is not the agent that wrote it and not at the moment when the answer was known.
+
+## Amendments
+
+### 2026-08-13: the mechanism arrived, and the array problem is solved
+
+This ADR designed for a way to ask that did not exist yet, and it does now.
+[ADR-0046 in Dusk](https://github.com/NerdsWhoFish/dusk/blob/main/adr/0046-plugins-can-ask.md) gives a plugin `InvokeResponse.elicit`, and this plugin is the case it names.
+
+The bad consequence recorded above, that two of the returned properties are arrays while the mechanism carries primitives, is no longer open.
+[ADR-0009](0009-one-question-and-one-item-per-line.md) resolves it: a list is asked for as a string with one item per line, and everything missing goes in one question.
+
+The decision itself is untouched, and it is what makes the rest work.
+A surface with nobody attached still gets the schema back as a refusal, which is exactly what a scheduled run and a chained step receive.
