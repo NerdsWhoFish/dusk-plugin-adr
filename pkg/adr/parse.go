@@ -32,6 +32,16 @@ type section struct {
 // lives in the same directory and is not one.
 func IsRecord(name string) bool { return fileNamePattern.MatchString(path.Base(name)) }
 
+// NumberOf reads the number a file name claims, which is the only place a
+// record's identity is fixed.
+func NumberOf(name string) (int, error) {
+	parts := fileNamePattern.FindStringSubmatch(path.Base(name))
+	if parts == nil {
+		return 0, fmt.Errorf("adr: %q is not named NNNN-slug.md", name)
+	}
+	return strconv.Atoi(parts[1])
+}
+
 // Parse reads one record. The number and slug come from the file name, because
 // that is the identity the index links to and a heading can disagree with it.
 func Parse(filePath string, data []byte) (*Record, error) {
