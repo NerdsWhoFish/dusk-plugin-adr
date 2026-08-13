@@ -76,7 +76,7 @@ func actions() []*duskv1alpha1.ActionDescriptor {
 			ParamsSchema: object(map[string]any{
 				"record":  documentField("The record being amended, its path and its current text."),
 				"summary": stringField("What the amendment is, in a few words. It becomes the dated heading."),
-				"body":    stringField("What changed and why. A reader has to be able to weigh the correction."),
+				"body":    proseField("What changed and why. A reader has to be able to weigh the correction."),
 			}, "record", "summary", "body"),
 		},
 		{
@@ -86,7 +86,7 @@ func actions() []*duskv1alpha1.ActionDescriptor {
 			Class: duskv1alpha1.ActionClass_ACTION_CLASS_READ_ONLY,
 			ParamsSchema: object(map[string]any{
 				"record": documentField("The record being retired, its path and its current text."),
-				"reason": stringField("What happened. A dead rule with no explanation is a dead end."),
+				"reason": proseField("What happened. A dead rule with no explanation is a dead end."),
 			}, "record", "reason"),
 		},
 		{
@@ -122,10 +122,10 @@ func renderProperties() map[string]any {
 	return map[string]any{
 		"title":    stringField("The decision, stated as a sentence. It becomes the heading and the file name."),
 		"summary":  stringField("One line for the index. It is what a reader skims to find this again."),
-		"context":  stringField("The problem, and why it needs deciding. One sentence per line."),
+		"context":  proseField("The problem, and why it needs deciding. One sentence per line."),
 		"options":  listField("Every option considered, in order. At least two, or nothing was decided."),
 		"chosen":   intField("Which option won, by position in that list."),
-		"decision": stringField("What was chosen and why, including the parts that are not obvious."),
+		"decision": proseField("What was chosen and why, including the parts that are not obvious."),
 		"good":     listField("What this buys."),
 		"bad":      listField("What it costs. A decision with no downsides has not been thought through."),
 		"rejected": listField("Why each option that lost, lost. Write what was actually argued, " +
@@ -163,6 +163,12 @@ func stringField(about string) map[string]any {
 	return map[string]any{"type": "string", "description": about}
 }
 
+// proseField is a string somebody writes paragraphs into. The format is what
+// tells a form to open a box with room in it (ADR-0047 in the Dusk repository).
+func proseField(about string) map[string]any {
+	return map[string]any{"type": "string", "description": about, "format": "markdown"}
+}
+
 func intField(about string) map[string]any {
 	return map[string]any{"type": "integer", "description": about}
 }
@@ -196,7 +202,7 @@ func documentField(about string) map[string]any {
 		"type": "object", "description": about,
 		"properties": map[string]any{
 			"path":    map[string]any{"type": "string"},
-			"content": map[string]any{"type": "string"},
+			"content": map[string]any{"type": "string", "format": "markdown"},
 		},
 		"required": []any{"path", "content"},
 	}
