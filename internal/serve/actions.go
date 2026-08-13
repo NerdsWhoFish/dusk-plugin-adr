@@ -134,6 +134,8 @@ func renderProperties() map[string]any {
 		"number": intField("The number to use. Taken from the records when not given."),
 		"date":   stringField("When it was decided, as YYYY-MM-DD. Today when not given."),
 		"records": documentList("The records already there, so the next number can be worked out."),
+		"paths": listField("The file names already there, which is all the number needs. " +
+			"Cheaper than the records when nothing has to be read."),
 		"directory": stringField("Where the record should live, which is where its path is built from. " +
 			"Read off the other records when not given."),
 	}
