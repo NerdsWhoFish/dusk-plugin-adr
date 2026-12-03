@@ -11,7 +11,6 @@ import (
 
 var (
 	fileNamePattern = regexp.MustCompile(`^(\d+)-(.+)\.md$`)
-	headingPattern  = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
 	titlePattern    = regexp.MustCompile(`^(\d+)\.\s+(.*)$`)
 	datePattern     = regexp.MustCompile(`(?m)^Date:\s*(.+?)\s*$`)
 	referencePattern = regexp.MustCompile(`(?i)ADR[- ]0*(\d+)`)
@@ -73,15 +72,14 @@ func Parse(filePath string, data []byte) (*Record, error) {
 	return record, nil
 }
 
-// split walks the file into sections. Fences are tracked because a hash inside
-// a code block is not a heading, and ADRs quote markdown.
+// split walks the file into sections.
 func split(body string) []section {
 	var (
 		found   []section
 		current *section
 		lines   []string
-		fenced  bool
 	)
+	var scanner headingScanner
 
 	flush := func() {
 		if current != nil {
@@ -92,13 +90,9 @@ func split(body string) []section {
 	}
 
 	for _, line := range strings.Split(body, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "```") {
-			fenced = !fenced
-		}
-
-		if heading := headingPattern.FindStringSubmatch(line); heading != nil && !fenced {
+		if level, title := scanner.scan(line); level != 0 {
 			flush()
-			current = &section{level: len(heading[1]), title: strings.TrimSpace(heading[2])}
+			current = &section{level: level, title: title}
 			continue
 		}
 		lines = append(lines, line)
