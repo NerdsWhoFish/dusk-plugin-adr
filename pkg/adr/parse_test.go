@@ -3,6 +3,7 @@ package adr
 import (
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -253,6 +254,29 @@ func TestHeadingsInsideFencesAreNotSections(t *testing.T) {
 	}
 	if _, ok := record.Section(sectionOptions); ok {
 		t.Error("a heading quoted inside a fence was read as a section")
+	}
+}
+
+func TestParseAndReplaceStatusSkipFencedHeading(t *testing.T) {
+	const path = "adr/0005-a-decision.md"
+	const body = "# 5. A decision\n\n## Context\n\n```markdown\n## Status\n\nProposed\n```\n\n" +
+		"## Status\n\nAccepted\n\n## Consequences\n\nSome consequences.\n"
+
+	record, err := Parse(path, []byte(body))
+	if err != nil {
+		t.Fatalf("parsing: %v", err)
+	}
+	if record.StatusText != "Accepted" {
+		t.Fatalf("status is %q, want Accepted", record.StatusText)
+	}
+
+	updated, err := replaceSection(body, "Status", "Retired")
+	if err != nil {
+		t.Fatalf("replacing status: %v", err)
+	}
+	want := strings.Replace(body, "\nAccepted\n", "\nRetired\n", 1)
+	if updated != want {
+		t.Errorf("updated record is %q, want %q", updated, want)
 	}
 }
 

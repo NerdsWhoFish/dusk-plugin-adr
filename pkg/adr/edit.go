@@ -14,27 +14,17 @@ type bounds struct {
 	level   int
 }
 
-// locate finds a section by heading text at any depth. Fences are tracked
-// because a hash inside a code block is not a heading.
+// locate finds a section by heading text at any depth.
 func locate(lines []string, title string) (bounds, bool) {
 	want := normalizeHeading(title)
 	found := bounds{heading: -1}
-	fenced := false
+	var scanner headingScanner
 
 	for at, line := range lines {
-		if strings.HasPrefix(strings.TrimSpace(line), "```") {
-			fenced = !fenced
+		level, headingTitle := scanner.scan(line)
+		if level == 0 {
 			continue
 		}
-		if fenced {
-			continue
-		}
-
-		heading := headingPattern.FindStringSubmatch(line)
-		if heading == nil {
-			continue
-		}
-		level := len(heading[1])
 
 		if found.heading >= 0 {
 			if level <= found.level {
@@ -43,7 +33,7 @@ func locate(lines []string, title string) (bounds, bool) {
 			}
 			continue
 		}
-		if normalizeHeading(heading[2]) == want {
+		if normalizeHeading(headingTitle) == want {
 			found = bounds{heading: at, start: at + 1, end: len(lines), level: level}
 		}
 	}
